@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Animated Automata Simulator — DFA · NFA · ε-NFA</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  --bg:#0f1420; --panel:#171e2e; --panel2:#1d2639; --line:#33415c; --text:#e8edf7; --muted:#8fa0bf;
+  --accent:#ffc83d; --lit:#4cc9f0; --ok:#3ddc97; --bad:#ff5d73; --node:#222c42;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+header{padding:14px 22px;display:flex;flex-wrap:wrap;gap:14px;align-items:center;border-bottom:1px solid var(--line)}
+header h1{font-size:19px;margin:0;letter-spacing:.3px}
+header h1 span{color:var(--accent)}
+select,input,button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 12px}
+button{cursor:pointer;transition:.15s}
+button:hover{border-color:var(--lit);background:#233050}
+button.primary{background:var(--accent);color:#1a1a1a;border-color:var(--accent);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px 22px}
+@media(max-width:1000px){main{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+.card h3{margin:0 0 8px;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted)}
+#stage{position:relative}
+svg{width:100%;height:auto;display:block}
+.edge path{fill:none;stroke:#6b7da3;stroke-width:2;transition:stroke .25s,stroke-width .25s}
+.edge text{fill:var(--muted);font-size:17px;font-weight:600;text-anchor:middle;transition:fill .25s}
+.edge.lit path{stroke:var(--lit);stroke-width:4}
+.edge.lit text{fill:var(--lit);font-size:20px}
+.node circle.body{fill:var(--node);stroke:#6b7da3;stroke-width:2.5;transition:fill .3s,stroke .3s}
+.node text{fill:var(--text);font-size:18px;font-weight:700;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.node.active circle.body{fill:var(--accent);stroke:#fff}
+.node.active text{fill:#1a1a1a}
+.node.active{filter:drop-shadow(0 0 12px rgba(255,200,61,.75))}
+.node.ok circle.body{fill:var(--ok);stroke:#fff}
+.node.ok text{fill:#06281a}
+.node.ok{filter:drop-shadow(0 0 14px rgba(61,220,151,.8))}
+.node.bad circle.body{fill:var(--bad);stroke:#fff}
+.node.bad{filter:drop-shadow(0 0 14px rgba(255,93,115,.8))}
+.node circle.ring{fill:none;stroke:#6b7da3;stroke-width:2.5}
+.startarrow{stroke:#9fb2d8;stroke-width:2.5;fill:none}
+.dot{fill:#fff;stroke:var(--lit);stroke-width:3;filter:drop-shadow(0 0 8px var(--lit))}
+#banner{position:absolute;right:12px;top:12px;padding:10px 22px;border-radius:12px;font-weight:800;font-size:22px;letter-spacing:2px;opacity:0;transform:scale(.7);transition:.35s}
+#banner.show{opacity:1;transform:scale(1)}
+#banner.ok{background:var(--ok);color:#052415}
+#banner.bad{background:var(--bad);color:#2a0008}
+#tape{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px 0 22px}
+.cell{width:46px;height:52px;display:flex;align-items:center;justify-content:center;font:700 24px ui-monospace,Consolas,monospace;border:2px solid var(--line);border-radius:8px;background:var(--panel2);position:relative;transition:.3s}
+.cell.done{opacity:.35;text-decoration:line-through;border-style:dashed}
+.cell.read{border-color:var(--accent);background:#3a3010;color:var(--accent);transform:translateY(-6px) scale(1.12)}
+.cell.read::after{content:"▲";position:absolute;bottom:-20px;font-size:14px;color:var(--accent)}
+.cell.empty{width:auto;padding:0 14px;font-size:15px;color:var(--muted)}
+#msg{min-height:48px;padding:10px 12px;border-left:4px solid var(--lit);background:var(--panel2);border-radius:6px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.controls input[type=text]{width:190px;font-family:ui-monospace,Consolas,monospace;letter-spacing:2px}
+.controls label{color:var(--muted);font-size:13px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:2px 12px;border-radius:99px;background:var(--accent);color:#1a1a1a;font-weight:700}
+.chip.none{background:var(--line);color:var(--muted)}
+table{border-collapse:collapse;width:100%;text-align:center;font-size:14px}
+td,th{border:1px solid var(--line);padding:4px 6px}
+th{color:var(--muted);font-weight:600}
+td.hl,th.hl{background:#3a3010;color:var(--accent)}
+tr.act td:first-child{background:#3a3010;color:var(--accent)}
+#log,#hist{max-height:150px;overflow:auto;font-size:13px;margin:0;padding-left:30px;color:var(--muted)}
+#log li.cur{color:var(--text);font-weight:600}
+#hist li{list-style:none;margin-left:0}
+.ok-t{color:var(--ok)} .bad-t{color:var(--bad)}
+.explain{font-size:14px;color:#c4cfe6}
+.explain b{color:var(--accent)}
+#err{color:var(--bad);font-size:13px;min-height:18px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Animated <span>Automata</span> Simulator</h1>
+  <select id="preset"></select>
+  <span id="typebadge" class="chip"></span>
+  <label style="color:var(--muted)"><input type="checkbox" id="voice" style="vertical-align:middle"> 🔊 Voiceover</label>
+  <button id="tour" class="primary">🎙 Narrated tour</button>
+</header>
+
+<main>
+  <section>
+    <div class="card" id="stage">
+      <h3>State diagram</h3>
+      <div id="banner"></div>
+      <svg id="svg" viewBox="0 0 780 360" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div class="card" style="margin-top:16px">
+      <h3>Input tape (symbols are consumed left → right)</h3>
+      <div id="tape"></div>
+      <div id="msg"></div>
+      <div class="controls">
+        <input type="text" id="inp" spellcheck="false" placeholder="input string">
+        <button id="load">Load</button>
+        <button id="reset">⏮ Reset</button>
+        <button id="prev">◀ Back</button>
+        <button id="play" class="primary">▶ Play</button>
+        <button id="next">Step ▶</button>
+        <label>Speed <input type="range" id="speed" min="0.3" max="3" step="0.1" value="1"></label>
+        <button id="demo">★ Run demo (accept + reject)</button>
+      </div>
+      <div id="err"></div>
+    </div>
+  </section>
+
+  <aside style="display:grid;gap:16px;align-content:start">
+    <div class="card"><h3>Current state(s)</h3><div class="chips" id="cur"></div></div>
+    <div class="card"><h3>Transition table</h3><div id="tbl"></div></div>
+    <div class="card"><h3>How it works</h3><div class="explain" id="explain"></div></div>
+    <div class="card"><h3>Step log</h3><ol id="log"></ol></div>
+    <div class="card"><h3>Results history</h3><ul id="hist" style="padding:0;margin:0"></ul></div>
+  </aside>
+</main>
+
+<script>
+// ==ENGINE==
+const EPS = 'ε';
+const AUTOMATA = {
+  dfa: {
+    label: 'DFA — binary strings ending in "01"', type: 'DFA', alphabet: ['0','1'],
+    pos: { q0:[130,220], q1:[390,220], q2:[650,220] }, start: 'q0', accept: ['q2'],
+    delta: {
+      q0:{'0':['q1'],'1':['q0']},
+      q1:{'0':['q1'],'1':['q2']},
+      q2:{'0':['q1'],'1':['q0']}
+    },
+    bends: { 'q1>q2':45, 'q2>q1':45, 'q2>q0':-190 },
+    start_str: '1001',
+    demo: { accept:['1001','01','11101'], reject:['10','110','0'] },
+    explain: 'A <b>DFA</b> (Deterministic Finite Automaton) has exactly <b>one</b> transition for every (state, symbol) pair, so at any moment the machine is in exactly one state. q0 = no useful suffix yet, q1 = last symbol was 0, q2 = last two symbols were "01" (accepting). The string is accepted if the machine ends in an accepting state (double circle).'
+  },
+  nfa: {
+    label: 'NFA — binary strings containing "101"', type: 'NFA', alphabet: ['0','1'],
+    pos: { q0:[110,220], q1:[300,220], q2:[490,220], q3:[670,220] }, start: 'q0', accept: ['q3'],
+    delta: {
+      q0:{'0':['q0'],'1':['q0','q1']},
+      q1:{'0':['q2']},
+      q2:{'1':['q3']},
+      q3:{'0':['q3'],'1':['q3']}
+    },
+    bends: {},
+    start_str: '0101',
+    demo: { accept:['0101','1101','10100'], reject:['1100','11','1001'] },
+    explain: 'An <b>NFA</b> (Nondeterministic Finite Automaton) may have <b>several</b> transitions on the same symbol (q0 on "1" goes to q0 <i>and</i> q1) or none at all. We simulate it by tracking the <b>set</b> of all states it could be in. A branch with no transition simply dies. The string is accepted if <b>any</b> active state is accepting when the input ends.'
+  },
+  enfa: {
+    label: 'ε-NFA — a*b*c* (a\'s, then b\'s, then c\'s)', type: 'ε-NFA', alphabet: ['a','b','c'],
+    pos: { q0:[130,220], q1:[390,220], q2:[650,220] }, start: 'q0', accept: ['q2'],
+    delta: {
+      q0:{'a':['q0'], [EPS]:['q1']},
+      q1:{'b':['q1'], [EPS]:['q2']},
+      q2:{'c':['q2']}
+    },
+    bends: {},
+    start_str: 'aabbcc',
+    demo: { accept:['aabbcc','bc','',], reject:['abca','cb','ba'] },
+    explain: 'An <b>ε-NFA</b> adds <b>ε-transitions</b>: moves that consume <b>no input</b>. Before reading anything and after every symbol, the machine takes the <b>ε-closure</b> of its active set (all states reachable by ε-edges alone). Here the ε-edges let it skip any block of a\'s, b\'s or c\'s, so "bc" and even the empty string are accepted.'
+  }
+};
+
+AUTOMATA.dfa.intro = 'First, a D F A, a deterministic finite automaton. It accepts binary strings that end in zero one. Deterministic means that from every state, each input symbol leads to exactly one next state, so the machine is always in exactly one place. State q 0 means no progress yet. State q 1 means the last symbol was a zero. State q 2 means the last two symbols were zero one, and that is the accepting state.';
+AUTOMATA.nfa.intro = 'Next, an N F A, a nondeterministic finite automaton. It accepts binary strings that contain the pattern one zero one. Here, a state can have several transitions on the same symbol. From q 0, reading a one can lead to q 0 and to q 1 at the same time. So we track the set of all states the machine could be in. A branch with no transition simply dies. The string is accepted if any active state is accepting when the input ends.';
+AUTOMATA.enfa.intro = 'Finally, an epsilon N F A. It accepts strings made of a\'s, then b\'s, then c\'s. Epsilon transitions consume no input. Before reading anything, and after every symbol, the machine takes the epsilon closure: it follows all epsilon edges for free. That is why the empty string, and strings like b c, are accepted.';
+function edgeList(A){
+  const m = {};
+  for (const s of Object.keys(A.delta)) for (const sym of Object.keys(A.delta[s])) for (const t of A.delta[s][sym]) {
+    const k = s+'>'+t; (m[k] = m[k] || {from:s,to:t,syms:[]}).syms.push(sym);
+  }
+  return m;
+}
+function hasEps(A){ return Object.values(A.delta).some(r => r[EPS]); }
+function fmt(set){ return '{' + [...set].join(', ') + '}'; }
+function closure(A, set){
+  const out = new Set(set), used = [], stack = [...set];
+  while (stack.length) {
+    const s = stack.pop();
+    for (const t of (A.delta[s] && A.delta[s][EPS]) || []) {
+      used.push({from:s,to:t,sym:EPS});
+      if (!out.has(t)) { out.add(t); stack.push(t); }
+    }
+  }
+  return {set:out, used};
+}
+// Build every animation frame up front, so Back / Step / Play are trivial.
+// Each frame has `msg` (on-screen text) and `say` (spoken text for the voiceover).
+const sp = set => { const a = [...set]; return a.length < 2 ? (a[0] || 'no state') : a.slice(0,-1).join(', ') + ' and ' + a[a.length-1]; };
+function buildFrames(A, str){
+  const F = [], eps = hasEps(A), acc = new Set(A.accept);
+  let cur = new Set([A.start]);
+  F.push({pos:0, reading:-1, active:new Set(cur), edges:[],
+    msg:`Start: the machine begins in the start state <b>${A.start}</b>.`,
+    say:`The machine starts in state ${A.start}.`});
+  if (eps) {
+    const c = closure(A, cur);
+    if (c.used.length) {
+      F.push({pos:0, reading:-1, active:new Set(c.set), edges:c.used,
+        msg:`<b>ε-closure</b>(${fmt(cur)}) = ${fmt(c.set)} — follow ε-edges without consuming any input.`,
+        say:`Epsilon closure. From ${sp(cur)}, the machine can reach ${sp(c.set)} using epsilon moves, which consume no input.`});
+      cur = c.set;
+    }
+  }
+  const chars = [...str];
+  for (let i = 0; i < chars.length; i++) {
+    const sym = chars[i], edges = [], next = new Set();
+    for (const s of cur) for (const t of ((A.delta[s] && A.delta[s][sym]) || [])) { edges.push({from:s,to:t,sym}); next.add(t); }
+    F.push({pos:i, reading:i, active:new Set(cur), edges, sym,
+      msg:`Read <b>'${sym}'</b>: δ(${fmt(cur)}, ${sym}) = ${fmt(next)}.` + (next.size ? '' : ' No transition exists — every branch dies.'),
+      say: next.size ? `Reading the symbol ${sym}. From ${sp(cur)}, the machine moves to ${sp(next)}.`
+                     : `Reading the symbol ${sym}. From ${sp(cur)}, there is no transition.`});
+    if (!next.size) {
+      F.push({pos:i+1, reading:-1, active:new Set(), edges:[], final:'reject',
+        msg:`Machine is <b>stuck</b> on '${sym}' → <b>REJECTED</b>.`,
+        say:`The machine is stuck, so the string is rejected.`});
+      return F;
+    }
+    cur = next;
+    F.push({pos:i+1, reading:-1, active:new Set(cur), edges:[],
+      msg:`Consumed '${sym}'. Active state(s): ${fmt(cur)}.`,
+      say:`Symbol ${sym} consumed. The current ${cur.size > 1 ? 'states are' : 'state is'} ${sp(cur)}.`});
+    if (eps) {
+      const c = closure(A, cur);
+      if (c.used.length) {
+        const grew = c.set.size !== cur.size;
+        F.push({pos:i+1, reading:-1, active:new Set(c.set), edges:c.used,
+          msg:`<b>ε-closure</b>(${fmt(cur)}) = ${fmt(c.set)}` + (grew ? ' — ε-edges followed for free.' : '.'),
+          say:`Epsilon closure of ${sp(cur)} is ${sp(c.set)}.`});
+        cur = c.set;
+      }
+    }
+  }
+  const hit = [...cur].filter(s => acc.has(s));
+  const ok = hit.length > 0;
+  F.push({pos:chars.length, reading:-1, active:new Set(cur), edges:[], final: ok ? 'accept' : 'reject',
+    msg: ok ? `End of input in accepting state(s) ${fmt(hit)} → <b>ACCEPTED</b>.`
+            : `End of input; ${fmt(cur)} contains no accepting state → <b>REJECTED</b>.`,
+    say: ok ? `The input has ended in accepting state ${sp(hit)}. The string is accepted.`
+            : `The input has ended in ${sp(cur)}, which is not accepting. The string is rejected.`});
+  return F;
+}
+function validate(A, str){
+  for (const c of str) if (!A.alphabet.includes(c)) return `Symbol '${c}' is not in the alphabet {${A.alphabet.join(', ')}}.`;
+  return '';
+}
+// ==END-ENGINE==
+
+// ------------------------------------------------------------- UI
+if (typeof document !== 'undefined') {
+const $ = id => document.getElementById(id);
+const svg = $('svg'), NS = 'http://www.w3.org/2000/svg';
+let A, key = 'dfa', edges, edgeEls, nodeEls, frames = [], idx = 0, playing = false, timer = null, token = 0, str = '';
+let demoQ = [], demoI = -1, histN = 0;
+// ---- voiceover (browser speech synthesis) ----
+const synth = window.speechSynthesis;
+let voiceOn = false, tourId = 0, tourActive = 0, talking = 0;
+const INTRO = 'Welcome to the Animated Automata Simulator. This tool shows, step by step, how a finite automaton processes an input string. Circles are states. A double circle is an accepting state. The arrow coming from nowhere marks the start state. The input tape shows the string. The symbol being read is lifted up, and symbols already consumed are crossed out. Yellow states are the machine\'s current states, and a glowing blue transition, with a moving dot, shows the move being taken. At the end, the string is either accepted, shown in green, or rejected, shown in red.';
+const OUTRO = 'That completes the demonstration. In every case, the string is accepted only if the machine finishes in an accepting state. Otherwise it is rejected. Thank you for watching.';
+function pickVoice(){
+  const v = synth.getVoices();
+  return v.find(x => /en-IN/i.test(x.lang)) || v.find(x => /^en/i.test(x.lang) && /google|natural|samantha|zira|female/i.test(x.name)) || v.find(x => /^en/i.test(x.lang)) || null;
+}
+function speak(text){
+  return new Promise(res => {
+    if (!synth || !voiceOn || !text) return res();
+    synth.cancel();
+    const parts = text.match(/[^.!?]+[.!?]+/g) || [text], voice = pickVoice();
+    let done = false; talking++;
+    const fin = () => { if (!done) { done = true; talking--; res(); } };
+    parts.forEach((t, k) => {
+      const u = new SpeechSynthesisUtterance(t.trim());
+      if (voice) { u.voice = voice; u.lang = voice.lang; }
+      u.rate = 0.95 * Math.min(1.3, Math.max(0.85, +$('speed').value));
+      if (k === parts.length-1) u.onend = fin;
+      u.onerror = fin;
+      synth.speak(u);
+    });
+  });
+}
+function stopVoice(){ tourId++; tourActive = 0; if (synth) synth.cancel(); }
+
+
+function el(tag, attrs, parent){
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const R = 30;
+function geom(e){
+  const P = A.pos, a = P[e.from], b = P[e.to];
+  if (e.from === e.to) {
+    const [x,y] = a;
+    return { d:`M${x-16},${y-R+4} C${x-52},${y-R-64} ${x+52},${y-R-64} ${x+16},${y-R+4}`, lx:x, ly:y-R-58 };
+  }
+  const dx = b[0]-a[0], dy = b[1]-a[1], L = Math.hypot(dx,dy), nx = -dy/L, ny = dx/L;
+  const bend = A.bends[e.from+'>'+e.to] || 0;
+  const cx = (a[0]+b[0])/2 + nx*bend, cy = (a[1]+b[1])/2 + ny*bend;
+  const trim = (p, r) => { const vx = cx-p[0], vy = cy-p[1], l = Math.hypot(vx,vy); return [p[0]+vx/l*r, p[1]+vy/l*r]; };
+  const S = trim(a, R), E = trim(b, R+3);
+  const mx = .25*S[0]+.5*cx+.25*E[0], my = .25*S[1]+.5*cy+.25*E[1];
+  const off = bend === 0 ? [0,-16] : [nx*Math.sign(bend)*18, ny*Math.sign(bend)*18];
+  return { d:`M${S[0]},${S[1]} Q${cx},${cy} ${E[0]},${E[1]}`, lx:mx+off[0], ly:my+off[1]+6 };
+}
+function drawAutomaton(){
+  svg.innerHTML = '';
+  const defs = el('defs', {}, svg);
+  for (const [id, col] of [['arr','#6b7da3'],['arrlit','#4cc9f0']]) {
+    const m = el('marker', {id, viewBox:'0 0 10 10', refX:10, refY:5, markerWidth:13, markerHeight:13, markerUnits:'userSpaceOnUse', orient:'auto'}, defs);
+    el('path', {d:'M0,0 L10,5 L0,10 z', fill:col}, m);
+  }
+  edges = edgeList(A); edgeEls = {}; nodeEls = {};
+  const eg = el('g', {}, svg), ng = el('g', {}, svg);
+  for (const k in edges) {
+    const e = edges[k], g = geom(e), grp = el('g', {class:'edge'}, eg);
+    const path = el('path', {d:g.d, 'marker-end':'url(#arr)'}, grp);
+    const t = el('text', {x:g.lx, y:g.ly}, grp); t.textContent = e.syms.join(', ');
+    edgeEls[k] = {grp, path};
+  }
+  const [sx, sy] = A.pos[A.start];
+  el('path', {class:'startarrow', d:`M${sx-R-52},${sy} L${sx-R-3},${sy}`, 'marker-end':'url(#arr)'}, svg);
+  for (const s in A.pos) {
+    const [x,y] = A.pos[s], g = el('g', {class:'node'}, ng);
+    el('circle', {class:'body', cx:x, cy:y, r:R}, g);
+    if (A.accept.includes(s)) el('circle', {class:'ring', cx:x, cy:y, r:R-6}, g);
+    const t = el('text', {x, y}, g); t.textContent = s;
+    nodeEls[s] = g;
+  }
+  el('g', {id:'dots'}, svg);
+}
+function renderTable(f){
+  const cols = [...A.alphabet, ...(hasEps(A) ? [EPS] : [])], acc = A.accept;
+  let h = '<table><tr><th>δ</th>' + cols.map(c => `<th class="${f && f.sym === c ? 'hl' : ''}">${c}</th>`).join('') + '</tr>';
+  for (const s of Object.keys(A.pos)) {
+    const on = f && f.active.has(s);
+    h += `<tr class="${on ? 'act' : ''}"><td>${s === A.start ? '→' : ''}${acc.includes(s) ? '*' : ''}${s}</td>` +
+      cols.map(c => `<td class="${f && f.sym === c && on ? 'hl' : ''}">${((A.delta[s] && A.delta[s][c]) || []).join(',') || '∅'}</td>`).join('') + '</tr>';
+  }
+  $('tbl').innerHTML = h + '</table><div style="font-size:12px;color:var(--muted);margin-top:6px">→ start &nbsp; * accepting</div>';
+}
+function renderTape(f){
+  const chars = [...str];
+  $('tape').innerHTML = chars.length
+    ? chars.map((c,i) => `<div class="cell ${i < f.pos ? 'done' : (i === f.reading ? 'read' : '')}">${c}</div>`).join('')
+    : '<div class="cell empty">ε (empty input — nothing to consume)</div>';
+}
+function animateDots(f){
+  token++; const my = token, layer = $('dots'); layer.innerHTML = '';
+  const dur = 750 / +$('speed').value;
+  const seen = new Set();
+  for (const e of f.edges) {
+    const k = e.from+'>'+e.to; if (seen.has(k)) continue; seen.add(k);
+    const p = edgeEls[k].path, len = p.getTotalLength(), c = el('circle', {class:'dot', r:8}, layer), t0 = performance.now();
+    const step = now => {
+      if (my !== token) return;
+      const t = Math.min(1, (now - t0) / dur), q = t < .5 ? 2*t*t : 1 - Math.pow(-2*t+2, 2)/2;
+      const pt = p.getPointAtLength(len * q);
+      c.setAttribute('cx', pt.x); c.setAttribute('cy', pt.y);
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+}
+function show(i){
+  idx = i; const f = frames[i];
+  for (const s in nodeEls) {
+    const g = nodeEls[s]; g.setAttribute('class', 'node');
+    if (f.active.has(s)) g.classList.add(f.final === 'accept' ? 'ok' : f.final === 'reject' ? 'bad' : 'active');
+  }
+  const lit = new Set(f.edges.map(e => e.from+'>'+e.to));
+  for (const k in edgeEls) { edgeEls[k].grp.setAttribute('class', 'edge' + (lit.has(k) ? ' lit' : '')); edgeEls[k].path.setAttribute('marker-end', lit.has(k) ? 'url(#arrlit)' : 'url(#arr)'); }
+  animateDots(f); renderTape(f); renderTable(f);
+  if (voiceOn) speak(f.say);
+  $('msg').innerHTML = f.msg;
+  $('cur').innerHTML = f.active.size ? [...f.active].map(s => `<span class="chip">${s}</span>`).join('') : '<span class="chip none">∅ no active state</span>';
+  const b = $('banner');
+  if (f.final) { b.textContent = f.final === 'accept' ? '✔ ACCEPTED' : '✘ REJECTED'; b.className = 'show ' + (f.final === 'accept' ? 'ok' : 'bad'); }
+  else b.className = '';
+  $('log').innerHTML = frames.slice(0, i+1).map((x,j) => `<li class="${j === i ? 'cur' : ''}">${x.msg.replace(/<[^>]+>/g,'')}</li>`).join('');
+  $('log').scrollTop = 1e6;
+  $('prev').disabled = i === 0; $('next').disabled = i === frames.length-1;
+}
+function dwell(f){ const s = +$('speed').value; return (f.edges.length ? 1500 : 950) / s; }
+function setPlaying(p){ playing = p; $('play').textContent = p ? '⏸ Pause' : '▶ Play'; clearTimeout(timer); if (p) schedule(); }
+function schedule(){
+  timer = setTimeout(function go(){
+    if (!playing) return;
+    if (voiceOn && talking > 0) { timer = setTimeout(go, 150); return; }   // wait for the narration to finish
+    if (idx < frames.length-1) { show(idx+1); schedule(); }
+    else { finished(); }
+  }, dwell(frames[idx]));
+}
+function finished(){
+  playing = false; $('play').textContent = '▶ Play';
+  const f = frames[idx], ok = f.final === 'accept';
+  const li = document.createElement('li');
+  li.innerHTML = `<b>${++histN}.</b> "${str}" → <span class="${ok ? 'ok-t' : 'bad-t'}">${ok ? '✔ accepted' : '✘ rejected'}</span>` + (demoQ.length && demoI >= 0 ? ` <i>(expected ${demoQ[demoI][1] ? 'accept' : 'reject'})</i>` : '');
+  $('hist').prepend(li);
+  if (demoQ.length && demoI >= 0) {
+    if (demoI < demoQ.length-1) timer = setTimeout(() => runDemoItem(demoI+1), voiceOn ? 1200 : 2200);
+    else {
+      demoQ = []; demoI = -1; $('demo').disabled = false;
+      if (tourActive && tourActive === tourId) { tourActive = 0; speak(OUTRO); }
+    }
+  }
+}
+function loadStr(s, keepDemo){
+  const err = validate(A, s); $('err').textContent = err; if (err) return false;
+  if (!keepDemo) { demoQ = []; demoI = -1; $('demo').disabled = false; }
+  setPlaying(false); str = s; $('inp').value = s;
+  frames = buildFrames(A, s); show(0); return true;
+}
+function loadPreset(k){
+  key = k; A = AUTOMATA[k]; $('typebadge').textContent = A.type;
+  $('explain').innerHTML = A.explain; drawAutomaton(); $('hist').innerHTML = ''; histN = 0;
+  loadStr(A.start_str);
+}
+for (const k in AUTOMATA) { const o = document.createElement('option'); o.value = k; o.textContent = AUTOMATA[k].label; $('preset').appendChild(o); }
+$('preset').onchange = e => { stopVoice(); loadPreset(e.target.value); };
+$('load').onclick = () => { stopVoice(); loadStr($('inp').value.trim()); };
+$('inp').onkeydown = e => { if (e.key === 'Enter') { stopVoice(); loadStr($('inp').value.trim()); setPlaying(true); } };
+$('reset').onclick = () => { stopVoice(); setPlaying(false); show(0); };
+$('prev').onclick = () => { setPlaying(false); if (idx > 0) show(idx-1); };
+$('next').onclick = () => { setPlaying(false); if (idx < frames.length-1) show(idx+1); };
+$('play').onclick = () => {
+  if (playing) return setPlaying(false);
+  if (idx === frames.length-1) show(0);
+  setPlaying(true);
+};
+function runDemoItem(i){
+  demoI = i; const [x, exp] = demoQ[i];
+  speak(`Test ${i+1} of ${demoQ.length}. The input is ${x ? [...x].join(' ') : 'the empty string'}. We expect it to be ${exp ? 'accepted' : 'rejected'}.`)
+    .then(() => { if (demoI !== i) return; loadStr(x, true); setPlaying(true); });
+}
+function startDemo(){
+  const d = A.demo, q = [];
+  for (let i = 0; i < Math.max(d.accept.length, d.reject.length); i++) {
+    if (i < d.accept.length) q.push([d.accept[i], true]);
+    if (i < d.reject.length) q.push([d.reject[i], false]);
+  }
+  demoQ = q; $('demo').disabled = true; $('hist').innerHTML = ''; histN = 0;
+  runDemoItem(0);
+}
+$('demo').onclick = startDemo;
+$('voice').onchange = e => { voiceOn = e.target.checked; if (voiceOn) speak(frames[idx].say); else stopVoice(); };
+if (!synth) { $('voice').parentElement.style.display = 'none'; $('tour').style.display = 'none'; }
+$('tour').onclick = async () => {
+  stopVoice(); setPlaying(false); demoQ = []; demoI = -1; $('demo').disabled = false;
+  voiceOn = true; $('voice').checked = true;
+  const my = ++tourId;
+  loadStr(A.start_str); show(0); synth.cancel();
+  await speak(INTRO); if (my !== tourId) return;
+  await speak(A.intro); if (my !== tourId) return;
+  await speak('Let us watch it run on three strings that should be accepted, and three that should be rejected.'); if (my !== tourId) return;
+  tourActive = my; startDemo();
+};
+loadPreset('dfa');
+}
+</script>
+</body>
+</html>
